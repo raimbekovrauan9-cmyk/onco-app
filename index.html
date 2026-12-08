@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--pwa-->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0e4f5c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Онко-тактика">
+<!--/pwa-->
+<title>Справочник тактики лечения онкологических заболеваний</title>
+<meta name="claude:search" content="Мобильный справочник тактики лечения онкологических заболеваний. Пользователь выбирает локализацию или вводит диагноз, стадию и гистологию и видит карточку с хирургией, системной терапией, лучевой терапией с дозами и источниками. Похож на карманный клинический справочник с поиском.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: клинический, спокойный, плотный — как карманный справочник протоколов
+   IDEA: карточка-вкладыш протокола: ситуация сверху, три полосы методов (хирургия, системная, ЛТ)
+   PICTURE: цветные полосы методов на карточке ситуации — сразу видно, что делать
+   COLOUR and TYPE: белый/ночной фон, глубокий сине-зелёный, полосы: охра, фиолет, бирюза; IBM Plex Sans
+   LAYOUT: одна колонка до 760px, крупный поиск сверху, плитки локализаций, списки-кнопки */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1719);--ink:light-dark(#10292e,#e6f0f1);--mute:light-dark(#55696d,#9db1b4);
+--line:light-dark(#d8e3e5,#23383c);--card:light-dark(#f4f8f8,#132226);--deep:light-dark(#0e4f5c,#7cc8d4);
+--sur:light-dark(#b5651d,#e0a46a);--sys:light-dark(#6d3fa8,#b79be6);--rt:light-dark(#0f7a6e,#5fd1bf);--warn:light-dark(#b3261e,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 48px}
+header.top{background:var(--deep);color:light-dark(#fff,#0d1719);}
+header.top .wrap{padding-bottom:18px;padding-top:max(16px,env(safe-area-inset-top))}
+h1{font:600 clamp(28px,6vw,40px)/1.05 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;margin:8px 0 4px;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:22px 0 8px;text-wrap:balance}
+h3{font-size:17px;margin:18px 0 6px}
+.sub{font-size:14px;opacity:.85;margin:0 0 12px}
+.search{width:100%;font:inherit;font-size:17px;padding:13px 14px;border-radius:10px;border:2px solid transparent;background:var(--bg);color:var(--ink)}
+.search:focus{outline:none;border-color:var(--sur)}
+button,.btn{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--sur);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:14px}
+.tile{min-height:64px;text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-weight:500;line-height:1.25}
+.tile small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin-top:3px}
+.list{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.item{display:block;width:100%;text-align:left;padding:11px 12px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);line-height:1.3}
+.item b{font-weight:600}.item .p{display:block;color:var(--mute);font-size:13.5px;margin-top:3px}
+.item .tag{font-size:12.5px;color:var(--deep);font-weight:600;display:block;margin-bottom:2px}
+.back{border:0;background:none;padding:10px 0;color:var(--deep);font-weight:600;min-height:44px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.seg button{border:1px solid var(--line);background:var(--bg);border-radius:20px;padding:8px 14px;min-height:40px;font-size:14.5px}
+.seg button[aria-pressed=true]{background:var(--deep);color:var(--bg);border-color:var(--deep)}
+.band{border-left:6px solid var(--c);background:var(--card);border-radius:0 10px 10px 0;padding:10px 12px 12px;margin:10px 0}
+.band h4{margin:0 0 4px;font-size:13.5px;color:var(--c);font-weight:600}
+.band.s1{--c:var(--sur)}.band.s2{--c:var(--sys)}.band.s3{--c:var(--rt)}.band.s0{--c:var(--deep)}
+.flag{color:var(--warn);font-weight:600}
+.note{font-size:14.5px;color:var(--mute)}
+.note strong{color:var(--ink)}
+.disc{font-size:13px;color:var(--mute);border-top:1px solid var(--line);margin-top:28px;padding-top:12px}
+.src{font-size:14px;padding-left:0;list-style:none}.src li{margin:4px 0}.src b{color:var(--deep)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;background:var(--card)}
+a{color:var(--deep)}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+.nav button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;min-height:44px;font-size:14px}
+.empty{color:var(--mute);padding:12px 0}
+.dgw{margin:10px 0 14px}.dgw svg{display:block;width:100%;min-width:560px;height:auto}.dgw figcaption{margin-top:4px;font-size:13px}
+mark{background:light-dark(#ffe6a8,#5a4a12);color:inherit;border-radius:2px}
+.load{padding:40px 0;color:var(--mute)}
+.warnbox{border:1px solid var(--warn);border-left-width:6px;border-radius:0 10px 10px 0;padding:10px 12px;margin:10px 0 14px;font-size:14px}
+.warnbox b{color:var(--warn)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px 10px;margin:8px 0}
+.fgrid label,.frow label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
+.fgrid input,.fgrid select,.frow input,.frow select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px;width:100%}
+.fgrid input:focus,.frow input:focus,.frow select:focus,.fgrid select:focus{outline:none;border-color:var(--deep)}
+.frow{margin:8px 0}.frow input::placeholder,.fgrid input::placeholder{color:var(--mute);opacity:.6;font-style:italic}
+.res{background:var(--card);border-left:6px solid var(--rt);border-radius:0 10px 10px 0;padding:10px 12px;margin:10px 0;font-size:15px}
+.res .big{font-size:22px;font-weight:600;color:var(--rt)}
+.res p{margin:4px 0}
+.ok{color:var(--rt);font-weight:600}.bad{color:var(--warn);font-weight:600}.mid{color:var(--sur);font-weight:600}
+details.more{margin:8px 0}details.more summary{cursor:pointer;color:var(--deep);font-weight:600;min-height:32px}
+.formula{font-family:ui-monospace,Menlo,monospace;font-size:13.5px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:12.5px}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>Справочник тактики лечения онкологических заболеваний</h1>
+<p class="sub" id="ver">Хирургия, системная и лучевая терапия по локализациям, стадиям и гистологии. Тестовая версия.</p>
+<input id="q" class="search" type="search" placeholder="Диагноз, стадия, гистология: «простата высокий риск»" autocomplete="off" aria-label="Поиск по диагнозу, стадии, гистологии">
+</div></header>
+<main class="wrap" id="app"><p class="load">Загрузка данных…</p></main>
+<script src="dosecalc.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), app=$('#app'), q=$('#q');
+let D=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const OK=new Set(['STRONG','B','EM','I','A','BR','SUB','SUP','P','CODE']);
+function clean(html){
+  const t=document.createElement('template');t.innerHTML=html;
+  const walk=n=>{for(const c of [...n.childNodes]){
+    if(c.nodeType===1){ if(!OK.has(c.tagName)){walk(c);c.replaceWith(...c.childNodes);continue}
+      const href=c.tagName==='A'?c.getAttribute('href'):null;
+      for(const a of [...c.attributes])c.removeAttribute(a.name);
+      if(href&&/^https?:\/\//.test(href)){c.setAttribute('href',href);c.setAttribute('target','_blank');c.setAttribute('rel','noopener')}
+      if(c.tagName==='P'){walk(c);c.replaceWith(...c.childNodes,document.createElement('br'));continue}
+      walk(c)}
+    else if(c.nodeType!==3)c.remove()}};
+  walk(t.content);
+  const d=document.createElement('div');d.append(t.content);
+  return d.innerHTML.replace(/(<br>)+$/,'').replace(/(Отличие от КП МЗ РК[^.:]*[.:]?)/g,'<span class="flag">$1</span>');
+}
+const txt=h=>{const t=document.createElement('template');t.innerHTML=h;return t.content.textContent};
+const norm=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[«»"()]/g,' ');
+const G={stage:'Стадии и ситуации',hist:'Гистология и маркеры',rt:'Режимы ЛТ и дозы',sub:'По подлокализациям'};
+const band=h=>/хирург|наблюдение|операц/i.test(h)?'s1':/системн/i.test(h)?'s2':/лучев|доза|тактика|^ранние|местнорасп|ограничение/i.test(h)?'s3':'s0';
+let idx=[];const STOPW=new Set(['после','перед','стади','риска','ситуа','лечен','терап','опухо','более','менее','отобр','через','также','очень','нмрл','рака','прост','риск']);
+function build(){
+  D.topics.forEach(t=>t.situations.forEach((s,i)=>{s.i=i;s.t=t;
+    s.text=norm([t.name,t.kw,s.title,s.sec,...s.cols.map(c=>txt(c[1]))].join(' '));s.tt=norm(s.title)}));
+  idx=D.topics.flatMap(t=>t.situations);
+  const j=D.journal[1];$('#ver').textContent=`По схеме версии ${j[1]} от ${j[0]}. Тестовая версия: проверяйте по документу.`+OFF;
+}
+const SYN={'простат':'предстательн','легк':'лёгк','рмж':'молочн','нмрл':'нмрл','мрл':'мрл','огш':'голов','шейк':'шейк','гбм':'глиобласт','пкр':'почк'};
+function search(s){
+  const toks=norm(s).split(/\s+/).filter(x=>x.length>1);if(!toks.length)return[];
+  const r=[];
+  for(const it of idx){let sc=0,ok=true;
+    for(const tk of toks){const alt=Object.entries(SYN).find(([k])=>tk.startsWith(k));const v=[tk,alt&&norm(alt[1])].filter(Boolean);
+      if(!v.some(x=>it.text.includes(x))){ok=false;break}
+      sc+=v.some(x=>it.tt.includes(x))?3:1}
+    if(ok)r.push([sc+(it.g==='stage'?1:0),it])}
+  return r.sort((a,b)=>b[0]-a[0]).slice(0,40).map(x=>x[1]);
+}
+const preview=s=>{const c=s.cols.find(c=>/лучев|доза/i.test(c[0]))||s.cols[s.cols.length-1];return c?txt(c[1]).slice(0,110):''};
+const itemHTML=(s,withTopic)=>`<button class="item" data-go="s-${s.t.id}-${s.i}">${withTopic?`<span class="tag">${esc(s.t.name)} · ${esc(G[s.g])}</span>`:''}<b>${esc(s.title)}</b><span class="p">${esc(preview(s))}</span></button>`;
+function home(){
+  const v=q.value.trim();
+  if(v){const r=search(v);
+    const calcHit=/калькул|расч|bed|eqd|α|альфа|перерыв|брахи|hdr|повторн|реирр|фракц/i.test(v);
+    app.innerHTML=(calcHit?`<div class="list"><button class="item" data-go="calc"><span class="tag">Инструменты</span><b>Калькуляторы доз</b><span class="p">BED и EQD2, ДЛТ + HDR, перерыв в лечении, повторное облучение</span></button></div>`:'')+`<h2>Найдено: ${r.length}${r.length===40?'+':''}</h2>`+(r.length?`<div class="list">${r.map(s=>itemHTML(s,true)).join('')}</div>`:`<p class="empty">Ничего не найдено. Попробуйте одно слово: «простата», «III», «EGFR», «SBRT».</p>`);return}
+  const clin=D.topics.filter(t=>t.situations.length),ref=D.topics.filter(t=>!t.situations.length);
+  app.innerHTML=`<h2>Выберите локализацию</h2><div class="grid">${clin.map(t=>`<button class="tile" data-go="t-${t.id}">${esc(t.name)}<small>${t.situations.length} ситуаций</small></button>`).join('')}</div>
+  <h2>Инструменты</h2><div class="grid"><button class="tile" data-go="calc">Калькуляторы доз<small>BED, EQD2, ДЛТ + HDR, перерыв, повторное облучение</small></button></div>
+  <h2>Справочные разделы</h2><div class="grid">${ref.map(t=>`<button class="tile" data-go="t-${t.id}">${esc(t.name)}<small>таблицы</small></button>`).join('')}</div>
+  <p class="disc">Справочник для специалистов. Не заменяет утверждённые КП МЗ РК и решение мультидисциплинарной группы. Источник: документ «Справочник тактики лечения онкологических заболеваний»; данные NCCN — только из открытых материалов. Номера [n] ведут к нумерованному списку источников документа.</p>`;
+}
+let grp={};
+function topic(id){
+  const t=D.topics.find(x=>x.id===id);if(!t)return home();
+  const gs=[...new Set(t.situations.map(s=>s.g))];const g=gs.includes(grp[id])?grp[id]:gs[0];
+  const ps=t.blocks.filter(b=>b.t==='p');
+  const diag=ps.filter(b=>/^<strong>(Диагностика|Наблюдение)/.test(b.html));
+  const other=t.blocks.filter(b=>!diag.includes(b));
+  let h=`<button class="back" data-go="">← Все локализации</button><h2>${esc(t.name)}</h2>`;
+  if(t.diagrams)h+=t.diagrams.map(d=>`<figure class="dgw"><div class="scroll">${d.svg}</div><figcaption class="note">${esc(d.caption)}</figcaption></figure>`).join('');
+  if(gs.length){h+=`<div class="seg" role="group" aria-label="Тип ситуации">${gs.map(x=>`<button data-g="${x}" aria-pressed="${x===g}">${G[x]}</button>`).join('')}</div>
+  <input id="tf" class="search" style="border-color:var(--line)" type="search" placeholder="Фильтр в разделе: T3, N+, HER2…" aria-label="Фильтр в разделе">
+  <div class="list" id="tl"></div>`}
+  if(diag.length)h+=`<h3>Диагностика и наблюдение</h3>${diag.map(b=>`<p class="note">${clean(b.html)}</p>`).join('')}`;
+  h+=`<h3>${gs.length?'Справка раздела':'Таблицы'}</h3>`+other.map(b=>b.t==='h'?`<h3>${esc(b.text)}</h3>`:b.t==='p'?`<p class="note">${clean(b.html)}</p>`:b.t==='list'?`<ul class="note">${b.items.map(i=>`<li>${clean(i)}</li>`).join('')}</ul>`:
+    `<table class="stack"><thead><tr>${b.hdr.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(b.hdr[i]||'')}">${clean(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
+  app.innerHTML=h;
+  if(gs.length){const tl=$('#tl'),tf=$('#tf');
+    const draw=()=>{const f=norm(tf.value).split(/\s+/).filter(Boolean);
+      const L=t.situations.filter(s=>(f.length?true:s.g===g)&&f.every(x=>s.text.includes(x)));
+      tl.innerHTML=L.length?L.map(s=>itemHTML(s,false)).join(''):'<p class="empty">Нет совпадений в разделе.</p>'};
+    tf.addEventListener('input',draw);draw();
+    app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{grp[id]=b.dataset.g;topic(id)})}
+  window.scrollTo(0,0);
+}
+function sit(id,i){
+  const t=D.topics.find(x=>x.id===id),s=t&&t.situations[i];if(!s)return home();
+  const sib=t.situations.filter(x=>x.g===s.g),k=sib.indexOf(s);
+  const refs=[...new Set(s.refs)].filter(n=>D.sources[n-1]);
+  const stems=w=>new Set(norm(w).split(/[^a-zа-я0-9+]+/).filter(x=>(x.length>3||/^(i{1,3}[abc]?|iv[abc]?|t[0-4]|n[0-3])$/.test(x))&&!STOPW.has(x.slice(0,5))).map(x=>x.slice(0,5)));
+  const my=stems(s.title.replace(/^(Гистология|Маркер|Подтип):/,''));
+  const rel=s.g==='rt'?[]:t.situations.filter(x=>x.g==='rt').map(x=>[[...stems(x.title)].filter(w=>my.has(w)).length,x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1]);
+  const tsrc=t.blocks.find(b=>b.t==='p'&&/^Источники:/.test(txt(b.html)));
+  app.innerHTML=`<button class="back" data-go="t-${t.id}">← ${esc(t.name)}</button>
+  <p class="note" style="margin:0">${esc(G[s.g])} · ${esc(s.sec)}</p><h2>${esc(s.title)}</h2>
+  ${s.cols.map(c=>`<section class="band ${band(c[0])}"><h4>${esc(c[0])}</h4>${clean(c[1])||'—'}</section>`).join('')}
+  ${rel.length?`<h3>Режимы ЛТ и дозы по теме</h3><div class="list">${rel.map(x=>itemHTML(x,false)).join('')}</div>`:''}
+  ${refs.length?`<h3>Источники</h3><ul class="src">${refs.map(n=>`<li><b>[${n}]</b> ${esc(D.sources[n-1])}</li>`).join('')}</ul>`:''}
+  ${tsrc?`<p class="note">${clean(tsrc.html)}</p>`:''}
+  <div class="nav"><button ${k>0?`data-go="s-${id}-${sib[k-1]?.i}"`:'disabled'}>← Предыдущая</button><button ${k<sib.length-1?`data-go="s-${id}-${sib[k+1]?.i}"`:'disabled'}>Следующая →</button></div>
+  <p class="disc">Решение по пациенту принимает МДГ. Дозы препаратов — по действующим КП МЗ РК и инструкциям.</p>`;
+  window.scrollTo(0,0);
+}
+/* ---------- Калькуляторы доз (app/dosecalc.js, справочные значения — data/calc.yaml) ---------- */
+const DC=window.DoseCalc;
+const num=v=>{const x=parseFloat(String(v).replace(',','.').trim());return Number.isFinite(x)?x:NaN};
+const f=(x,dp=1)=>Number.isFinite(x)?x.toFixed(dp).replace('.',',').replace('-','−'):'—';
+const pc=x=>(x>0?'+':'')+f(x,1)+'%';
+const CT={bed:'BED и EQD2',brachy:'ДЛТ + HDR (шейка матки)',gap:'Перерыв в лечении',reirr:'Повторное облучение'};
+const srcList=refs=>{const u=[...new Set(refs)].filter(n=>D.sources[n-1]);
+  return u.length?`<h3>Источники</h3><ul class="src">${u.map(n=>`<li><b>[${n}]</b> ${esc(D.sources[n-1])}</li>`).join('')}</ul>`:''};
+const rr=refs=>refs&&refs.length?` <sup>[${refs.join(', ')}]</sup>`:'';
+const fld=(id,label,val,extra='')=>`<label>${label}<input id="${id}" inputmode="decimal" value="${val}" ${extra}></label>`;
+const abSelect=(id,def)=>`<label>Ткань (α/β)<select id="${id}"><option value="">— вручную —</option>${D.calc.alpha_beta.map((a,i)=>`<option value="${i}" ${a.ab===def?'selected':''}>${esc(a.tissue)}: ${f(a.ab,a.ab%1?1:0)}</option>`).join('')}</select></label>`;
+function bindAb(sel,inp){const S=$('#'+sel),I=$('#'+inp);S.onchange=()=>{if(S.value!==''){I.value=String(D.calc.alpha_beta[+S.value].ab).replace('.',',');I.dispatchEvent(new Event('input',{bubbles:true}))}};
+  I.addEventListener('input',e=>{if(e.isTrusted)S.value=''})}
+const live=(fn)=>{const run=()=>{try{fn()}catch(e){const o=app.querySelector('.res');if(o)o.innerHTML=`<p class="bad">${esc(e.message||e)}</p>`}};
+  app.querySelectorAll('input,select').forEach(i=>i.addEventListener('input',run));run()};
+
+function calcBed(){
+  const C=D.calc;
+  let h=`<div class="fgrid">${fld('cD','Суммарная доза, Гр','60')}${fld('cN','Число фракций','30')}${fld('cAB','α/β, Гр','10')}${abSelect('cABs',10)}</div>
+  <details class="more"><summary>Поправка на общее время курса</summary><div class="fgrid">${fld('cT','Время курса T, сут','')}${fld('cTk','Tdelay, сут','28')}${fld('cK','K, Гр BED/сут','0,9')}</div>
+  <p class="note">K = 0,9 Гр/сут и Tdelay = 28 сут — RCR 2019 для плоскоклеточного рака ОГШ${rr(C.gap.presets[0].refs)}; для других опухолей — по литературе.</p></details>
+  <div class="res" id="out"></div>
+  <h3>Изоэффективная схема</h3><div class="fgrid">${fld('cN2','Новое число фракций','5')}</div><div class="res" id="out2"></div>
+  <h3>Справочные значения α/β</h3><table class="stack"><thead><tr><th>Ткань</th><th>α/β, Гр</th><th>Примечание</th></tr></thead><tbody>
+  ${C.alpha_beta.map(a=>`<tr><td data-l="Ткань">${esc(a.tissue)}${rr(a.refs)}</td><td data-l="α/β">${f(a.ab,a.ab%1?1:0)}</td><td data-l="Примечание">${esc(a.note||'')}</td></tr>`).join('')}</tbody></table>
+  <h3>Формулы</h3><ul class="note">${C.formulas.map(x=>`<li><b>${esc(x.name)}:</b> <span class="formula">${esc(x.text)}</span>${rr(x.refs)}</li>`).join('')}</ul>`;
+  return [h,()=>{bindAb('cABs','cAB');live(()=>{
+    const D0=num($('#cD').value),n=num($('#cN').value),ab=num($('#cAB').value),T=num($('#cT').value);
+    const d=D0/n,b=DC.bed(n,d,ab);
+    let o=`<p>Доза за фракцию: <b>${f(d,2)} Гр</b></p><p>BED<sub>${f(ab,ab%1?1:0)}</sub> = <span class="big">${f(b)} Гр</span></p><p>EQD2 = <span class="big">${f(DC.eqd2FromBed(b,ab))} Гр</span></p>`;
+    if(Number.isFinite(T)){const bt=DC.bedTime(n,d,ab,T,num($('#cTk').value),num($('#cK').value));
+      o+=`<p>С поправкой на время (T = ${f(T,0)} сут): BED = <b>${f(bt)} Гр</b>, EQD2 = <b>${f(DC.eqd2FromBed(bt,ab))} Гр</b></p>`}
+    $('#out').innerHTML=o;
+    const n2=num($('#cN2').value),iso=DC.isoeffect(n,d,ab,n2);
+    $('#out2').innerHTML=`<p>${f(n2,0)} фракций по <b>${f(iso.d,2)} Гр</b> = <b>${f(iso.total)} Гр</b> — та же BED при α/β ${f(ab,ab%1?1:0)}, без учёта времени.</p>`;
+  })}, [...C.formulas.flatMap(x=>x.refs),...C.alpha_beta.flatMap(a=>a.refs),...C.gap.presets[0].refs]];
+}
+
+function calcBrachy(){
+  const C=D.calc.cervix;
+  const rows=[...C.targets.map(t=>({...t,ab:10,kind:'t'})),...C.oar.map(o=>({...o,ab:3,kind:'o'}))];
+  let h=`<p class="note">Сложение DVH-параметров без регистрации изображений: ДЛТ считается равномерной (для ОАР — допущение «худшего случая»), каждая фракция HDR пересчитывается в EQD2 отдельно. α/β 10 для мишеней, 3 для ОАР. Цели и пределы — EMBRACE II${rr(C.refs)}.</p>
+  <div class="fgrid">${fld('bD','ДЛТ, Гр',C.ebrt.dose)}${fld('bN','ДЛТ, фракций',C.ebrt.fractions)}${fld('bP','HDR: фракций по плану','4')}</div>
+  <p class="note">Для каждого показателя введите физические дозы уже подведённых фракций HDR через пробел (например, «7 6,8»). Если фракций меньше плана, будет рассчитана доза на каждую оставшуюся.</p>
+  ${rows.map((r,i)=>`<div class="frow"><label>${esc(r.name)} · α/β ${r.ab} · ${r.kind==='t'?`цель ${esc(r.aim)}${r.min?`, минимум &gt;${r.min} Гр`:''}`:`цель &lt;${r.aim}, предел &lt;${r.limit} Гр${r.note?` (${esc(r.note)})`:''}`}<input id="bx${i}" inputmode="decimal" placeholder="например: ${r.kind==='t'?'7 7 7 7':'4,5 4,2'}" ${i===0?'value="7 7 7 7"':''}></label></div><div class="res" id="bo${i}" hidden></div>`).join('')}`;
+  return [h,()=>live(()=>{
+    const ED=num($('#bD').value),EN=num($('#bN').value),plan=num($('#bP').value);
+    rows.forEach((r,i)=>{
+      const raw=$('#bx'+i).value.trim(),out=$('#bo'+i);
+      if(!raw){out.hidden=true;return}out.hidden=false;
+      const fr=raw.split(/[\s;]+/).map(num).filter(Number.isFinite);
+      const t=DC.brachySum({ebrtDose:ED,ebrtFractions:EN,fractions:fr,ab:r.ab});
+      const left=Number.isFinite(plan)?plan-fr.length:0;
+      let st,extra='';
+      if(r.kind==='t'){st=t.total>=r.goal?'<span class="ok">цель достигнута</span>':(r.min&&t.total>r.min?'<span class="mid">выше минимума, ниже цели</span>':'<span class="bad">ниже цели</span>');
+        if(left>0){const q=DC.brachyRemaining({current:t.total,goal:r.goal,remaining:left,ab:r.ab});extra=`<p>Для ${f(r.goal,0)} Гр EQD2 на оставшиеся ${left} фр.: <b>не менее ${f(q.d,2)} Гр</b> за фракцию</p>`}}
+      else{st=t.total<r.aim?'<span class="ok">в пределах цели</span>':t.total<r.limit?'<span class="mid">выше цели, ниже предела</span>':'<span class="bad">превышен предел</span>';
+        if(left>0){const a=DC.brachyRemaining({current:t.total,goal:r.aim,remaining:left,ab:r.ab}),l=DC.brachyRemaining({current:t.total,goal:r.limit,remaining:left,ab:r.ab});
+          extra=`<p>На оставшиеся ${left} фр. за фракцию: <b>≤${f(a.d,2)} Гр</b> (цель), ≤${f(l.d,2)} Гр (предел)</p>`}}
+      out.innerHTML=`<p>ДЛТ ${f(t.ebrt)} + HDR ${f(t.btSum)} (${t.bt.map(x=>f(x)).join(' + ')}) = <span class="big">${f(t.total)} Гр EQD2</span> · ${st}</p>${extra}`;
+    })}), [...C.refs,312]];
+}
+
+function calcGap(){
+  const C=D.calc.gap,P=C.presets[0];
+  let h=`<div class="frow"><label>Параметры роста опухоли<select id="gP"><option value="0">${esc(P.name)}: K ${f(P.K,1)} Гр/сут, Tdelay ${P.Tdelay} сут (RCR 2019)</option><option value="">Вручную</option></select></label></div>
+  <p class="note">Пример заполнен по RCR 2019 (приложение B, пример 4): 70 Гр/35 фр за 46 сут, потеряны 6-я и 7-я недели, 7 фракций до 53-х суток.</p>
+  <div class="fgrid">${fld('gD','План: доза, Гр','70')}${fld('gN','План: фракций','35')}${fld('gT','План: время курса, сут','46')}${fld('gM','Подведено фракций','25')}${fld('gR','Осталось подвести фракций','7')}${fld('gTn','Новое время курса, сут','53')}${fld('gAT','α/β опухоли','10')}${fld('gAL','α/β поздних тканей','3')}${fld('gK','K, Гр BED/сут','0,9')}${fld('gTk','Tdelay, сут','28')}</div>
+  <div class="res" id="out"></div><p class="note">${esc(C.note)}${rr(P.refs)}</p>`;
+  return [h,()=>{const S=$('#gP');S.onchange=()=>{if(S.value==='0'){$('#gK').value='0,9';$('#gTk').value='28';$('#gAT').value='10';$('#gAL').value='3';$('#gK').dispatchEvent(new Event('input',{bubbles:true}))}};
+    ['gK','gTk'].forEach(x=>$('#'+x).addEventListener('input',e=>{if(e.isTrusted)S.value=''}));
+    live(()=>{const g=DC.gap({total:num($('#gD').value),n:num($('#gN').value),T:num($('#gT').value),delivered:num($('#gM').value),remaining:num($('#gR').value),Tnew:num($('#gTn').value),abTumour:num($('#gAT').value),abLate:num($('#gAL').value),K:num($('#gK').value)||0,Tdelay:num($('#gTk').value)||0});
+      const at=num($('#gAT').value),al=num($('#gAL').value);
+      $('#out').innerHTML=`<p>Предписано: BED опухоли <b>${f(g.prescribed.bedTumour)} Гр<sub>${f(at,0)}</sub></b> (с учётом времени), поздних тканей <b>${f(g.prescribed.bedLate)} Гр<sub>${f(al,0)}</sub></b></p>
+      <p>Без изменения дозы за фракцию (${f(g.d,2)} Гр): BED опухоли ${f(g.unchanged.bedTumour)} Гр — <span class="${g.unchanged.deficitPct<-0.05?'bad':'ok'}">${pc(g.unchanged.deficitPct)}</span></p>
+      <p><b>А. Восстановить BED опухоли:</b> <span class="big">${f(g.restoreTumour.d,2)} Гр</span> × ${f(num($('#gR').value),0)} фр.; поздняя BED ${f(g.restoreTumour.bedLate)} Гр — <span class="${g.restoreTumour.lateExcessPct>0.05?'bad':'ok'}">${pc(g.restoreTumour.lateExcessPct)}</span></p>
+      <p><b>Б. Не превышать позднюю BED:</b> <span class="big">${f(g.isoLate.d,2)} Гр</span> × ${f(num($('#gR').value),0)} фр.; BED опухоли ${f(g.isoLate.bedTumour)} Гр — <span class="${g.isoLate.tumourDeficitPct<-0.05?'bad':'ok'}">${pc(g.isoLate.tumourDeficitPct)}</span></p>`})}, P.refs];
+}
+
+function calcReirr(){
+  const C=D.calc.reirradiation;
+  const oar=D.topics.find(t=>t.id==='oar'),tb=oar&&oar.blocks.find(b=>b.t==='table'&&/^Повторное облучение/.test(b.sec));
+  let h=`<div class="fgrid">${fld('rAB','α/β органа, Гр','2')}${abSelect('rABs',2)}${fld('r1D','Курс 1: доза на орган, Гр','50')}${fld('r1N','Курс 1: фракций','25')}${fld('r2D','Курс 2: доза на орган, Гр','30')}${fld('r2N','Курс 2: фракций','10')}${fld('rI','Интервал, мес','12')}${fld('rR','Восстановление, %','0')}</div>
+  <div class="res" id="out"></div>
+  <h3>Поправка на восстановление (AIRO 2025)${rr(C.recovery_refs)}</h3><table class="stack"><thead><tr><th>Интервал</th><th>Восстановление</th></tr></thead><tbody>${C.recovery.map(x=>`<tr><td data-l="Интервал">${esc(x.interval)}</td><td data-l="Восстановление">${esc(x.range)}</td></tr>`).join('')}</tbody></table>
+  <p class="note">${esc(C.recovery_note)}</p>
+  ${tb?`<h3>Кумулятивные ограничения (EQD2)</h3><table class="stack"><thead><tr>${tb.hdr.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(tb.hdr[i]||'')}">${clean(c)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="note">Полностью — в разделе <a href="#t-oar">${esc(oar.name)}</a>.</p>`:''}`;
+  return [h,()=>{bindAb('rABs','rAB');live(()=>{
+    const ab=num($('#rAB').value),mo=num($('#rI').value),rec=(num($('#rR').value)||0)/100;
+    const r=DC.reirradiation({course1:{dose:num($('#r1D').value),fractions:num($('#r1N').value)},course2:{dose:num($('#r2D').value),fractions:num($('#r2N').value)},ab,recovery:rec});
+    const sug=Number.isFinite(mo)?DC.airoRecovery(mo):null;
+    let o=`<p>Курс 1: EQD2 ${f(r.eqd2_1)} Гр (BED ${f(r.bed1)} Гр)${rec?` → с восстановлением ${f(rec*100,0)}%: ${f(r.eqd2_1Effective)} Гр`:''}</p>
+    <p>Курс 2: EQD2 ${f(r.eqd2_2)} Гр (BED ${f(r.bed2)} Гр)</p>
+    <p>Кумулятивно: <span class="big">EQD2 ${f(r.eqd2Cumulative)} Гр</span> · BED ${f(r.bedCumulative)} Гр<sub>${f(ab,ab%1?1:0)}</sub></p>
+    ${sug?`<p class="note">Для интервала ${f(mo,0)} мес AIRO допускает восстановление ${f(sug[0]*100,0)}–${f(sug[1]*100,0)}%.${rec>sug[1]?' <span class="bad">Введённое значение выше рекомендуемого.</span>':''}</p>`:''}`;
+    if(ab===2){const n=DC.niederCord(r.bed1,r.bed2,mo),y=x=>x?'<span class="ok">да</span>':'<span class="bad">нет</span>';
+      o+=`<p><b>Спинной мозг (Nieder 2006)</b>, без восстановления: кумулятивная BED ${f(n.cumulativeBed)} Гр₂ ≤135,5 — ${y(n.cumulative)}; каждый курс ≤98 Гр₂ — ${y(n.eachCourse)}; интервал ≥6 мес — ${y(n.interval)}. ${n.withinLowRisk?'<span class="ok">Группа низкого риска.</span>':'<span class="bad">Вне условий низкого риска.</span>'}</p>`}
+    $('#out').innerHTML=o})}, [...C.recovery_refs,...C.cord_refs]];
+}
+
+function calc(tab){
+  if(!D.calc||!D.calc.warning||!DC){app.innerHTML='<p class="empty">Калькуляторы недоступны в этой сборке.</p>';return}
+  tab=CT[tab]?tab:'bed';
+  const [body,init,refs]={bed:calcBed,brachy:calcBrachy,gap:calcGap,reirr:calcReirr}[tab]();
+  app.innerHTML=`<button class="back" data-go="">← Все локализации</button><h2>Калькуляторы доз</h2>
+  <div class="warnbox"><b>Внимание.</b> ${esc(D.calc.warning)}</div>
+  <div class="seg" role="group" aria-label="Калькулятор">${Object.entries(CT).map(([k,v])=>`<button data-go="calc-${k}" aria-pressed="${k===tab}">${v}</button>`).join('')}</div>
+  <h3>${CT[tab]}</h3>${body}${srcList(refs)}
+  <p class="disc">Расчёты по линейно-квадратичной модели; дозы округлены. Решение принимают врач и медицинский физик по данным системы планирования.</p>`;
+  init();window.scrollTo(0,0);
+}
+function route(){
+  if(!D)return;const h=location.hash.slice(1);let m;
+  if(m=h.match(/^calc(?:-([a-z]+))?$/))calc(m[1]);
+  else if(m=h.match(/^s-([a-z]+)-(\d+)$/))sit(m[1],+m[2]);
+  else if(m=h.match(/^t-([a-z]+)$/))topic(m[1]);
+  else home();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;
+  const g=b.dataset.go;if(g==='')q.value='';
+  if(location.hash.slice(1)===g)route();else location.hash=g});
+q.addEventListener('input',()=>{if(location.hash){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}home()});
+window.addEventListener('hashchange',route);
+// офлайн: в одном файле данные уже встроены (window.HANDBOOK_DATA), в PWA их отдаёт sw.js из кэша
+let OFF='';
+if(window.HANDBOOK_DATA)OFF=' Офлайн-файл.';
+else if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.)/.test(location.hostname))){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+    OFF=' Сохранено для работы без интернета.';const v=$('#ver');if(D&&v&&!v.textContent.includes('интернета'))v.textContent+=OFF}).catch(()=>{});
+  // новая версия данных: перезагрузить один раз, когда она установилась
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!window.__rl){window.__rl=1;location.reload()}});
+}
+(window.HANDBOOK_DATA?Promise.resolve(window.HANDBOOK_DATA):fetch('data.json').then(r=>{if(!r.ok)throw r.status;return r.json()})).then(d=>{D=d;build();route()})
+  .catch(e=>{app.innerHTML='<p class="empty">Не удалось загрузить данные ('+esc(e)+'). Обновите страницу.</p>'});
+}
+</script>
+</body>
+</html>

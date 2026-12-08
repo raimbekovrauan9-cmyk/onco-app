@@ -1,0 +1,32 @@
+{
+ "name": "Справочник тактики лечения онкологических заболеваний",
+ "short_name": "Онко-тактика",
+ "lang": "ru",
+ "description": "Хирургия, системная и лучевая терапия по локализациям, стадиям и гистологии; калькуляторы доз. Работает без интернета.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#ffffff",
+ "theme_color": "#0e4f5c",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
