@@ -1,7 +1,7 @@
 /* Офлайн-режим приложения-справочника (PWA).
    scripts/pwa.py подставляет версию сборки и список файлов: при новой версии данных
    кэш заменяется целиком, старый удаляется. */
-const CACHE = 'onco-handbook-adbeb0ef1daf';
+const CACHE = 'onco-handbook-9e6366380757';
 const FILES = ["./", "data.json", "dosecalc.js", "icon-180.png", "icon-192.png", "icon-512.png", "index.html", "manifest.webmanifest"];
 const FONTS = 'onco-handbook-fonts';
 
