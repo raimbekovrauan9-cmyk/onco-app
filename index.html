@@ -85,6 +85,11 @@ mark{background:light-dark(#ffe6a8,#5a4a12);color:inherit;border-radius:2px}
 details.more{margin:8px 0}details.more summary{cursor:pointer;color:var(--deep);font-weight:600;min-height:32px}
 .formula{font-family:ui-monospace,Menlo,monospace;font-size:13.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:12.5px}.stack td:empty{display:none}}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.acts button{border:1px solid var(--line);background:var(--card);color:var(--deep);border-radius:20px;padding:8px 14px;min-height:40px;font-size:14.5px;font-weight:600}
+header.top .acts button{background:transparent;color:inherit;border-color:currentColor}
+.cbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--card)}
+.cbox textarea{width:100%;min-height:96px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -92,6 +97,7 @@ details.more{margin:8px 0}details.more summary{cursor:pointer;color:var(--deep);
 <h1>Справочник тактики лечения онкологических заболеваний</h1>
 <p class="sub" id="ver">Хирургия, системная и лучевая терапия по локализациям, стадиям и гистологии. Тестовая версия.</p>
 <input id="q" class="search" type="search" placeholder="Диагноз, стадия, гистология: «простата высокий риск»" autocomplete="off" aria-label="Поиск по диагнозу, стадии, гистологии">
+<div class="acts"><button id="shareApp" type="button">Поделиться приложением</button></div>
 </div></header>
 <main class="wrap" id="app"><p class="load">Загрузка данных…</p></main>
 <script src="dosecalc.js"></script>
@@ -120,6 +126,25 @@ const norm=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[«»"()]/g,' ');
 const G={stage:'Стадии и ситуации',hist:'Гистология и маркеры',rt:'Режимы ЛТ и дозы',sub:'По подлокализациям'};
 const band=h=>/хирург|наблюдение|операц/i.test(h)?'s1':/системн/i.test(h)?'s2':/лучев|доза|тактика|^ранние|местнорасп|ограничение/i.test(h)?'s3':'s0';
 let idx=[];const STOPW=new Set(['после','перед','стади','риска','ситуа','лечен','терап','опухо','более','менее','отобр','через','также','очень','нмрл','рака','прост','риск']);
+/* ---------- Поделиться и комментарии коллег (через меню «Поделиться» телефона) ---------- */
+const BASE=/github\.io$/.test(location.hostname)?location.origin+location.pathname:'https://raimbekovrauan9-cmyk.github.io/onco-app/';
+const VER=()=>D&&D.journal&&D.journal[1]?' v'+D.journal[1][1]:'';
+function shareOut(title,text,url){
+  if(navigator.share)return navigator.share({title,text,url}).catch(()=>{});
+  window.open('https://wa.me/?text='+encodeURIComponent(text+'\n'+url),'_blank','noopener');
+}
+const actsHTML=(where)=>`<div class="acts"><button type="button" data-share="${esc(where)}">Поделиться</button><button type="button" data-cmt="${esc(where)}">Комментарий / правка</button></div><div class="cbox" id="cbox" hidden>
+  <label for="ctext"><b>Ваш комментарий</b><br><span class="note">Что исправить или дополнить (без данных пациентов). Кнопка откроет меню «Поделиться»: выберите автора справочника в WhatsApp, Telegram или почте.</span></label>
+  <textarea id="ctext" placeholder="Например: доза при pN1 — по ESTRO 2024 предлагаю…"></textarea>
+  <div class="acts"><button type="button" id="csend">Отправить</button><button type="button" id="ccancel">Отмена</button></div></div>`;
+function bindActs(title){
+  const url=BASE+location.hash,b=$('#cbox');
+  app.querySelector('[data-share]').onclick=()=>shareOut('Справочник тактики лечения',`Справочник тактики лечения${VER()}: ${title}`,url);
+  app.querySelector('[data-cmt]').onclick=()=>{b.hidden=false;$('#ctext').focus()};
+  $('#ccancel').onclick=()=>{b.hidden=true};
+  $('#csend').onclick=()=>{const c=$('#ctext').value.trim();if(!c){$('#ctext').focus();return}
+    shareOut('Комментарий к справочнику',`Комментарий к справочнику${VER()}\nРаздел: ${title}\n\n${c}`,url)};
+}
 function build(){
   D.topics.forEach(t=>t.situations.forEach((s,i)=>{s.i=i;s.t=t;
     s.text=norm([t.name,t.kw,s.title,s.sec,...s.cols.map(c=>txt(c[1]))].join(' '));s.tt=norm(s.title)}));
@@ -157,7 +182,7 @@ function topic(id){
   const ps=t.blocks.filter(b=>b.t==='p');
   const diag=ps.filter(b=>/^<strong>(Диагностика|Наблюдение)/.test(b.html));
   const other=t.blocks.filter(b=>!diag.includes(b));
-  let h=`<button class="back" data-go="">← Все локализации</button><h2>${esc(t.name)}</h2>`;
+  let h=`<button class="back" data-go="">← Все локализации</button><h2>${esc(t.name)}</h2>`+actsHTML(t.name);
   if(t.diagrams)h+=t.diagrams.map(d=>`<figure class="dgw"><div class="scroll">${d.svg}</div><figcaption class="note">${esc(d.caption)}</figcaption></figure>`).join('');
   if(gs.length){h+=`<div class="seg" role="group" aria-label="Тип ситуации">${gs.map(x=>`<button data-g="${x}" aria-pressed="${x===g}">${G[x]}</button>`).join('')}</div>
   <input id="tf" class="search" style="border-color:var(--line)" type="search" placeholder="Фильтр в разделе: T3, N+, HER2…" aria-label="Фильтр в разделе">
@@ -165,7 +190,7 @@ function topic(id){
   if(diag.length)h+=`<h3>Диагностика и наблюдение</h3>${diag.map(b=>`<p class="note">${clean(b.html)}</p>`).join('')}`;
   h+=`<h3>${gs.length?'Справка раздела':'Таблицы'}</h3>`+other.map(b=>b.t==='h'?`<h3>${esc(b.text)}</h3>`:b.t==='p'?`<p class="note">${clean(b.html)}</p>`:b.t==='list'?`<ul class="note">${b.items.map(i=>`<li>${clean(i)}</li>`).join('')}</ul>`:
     `<table class="stack"><thead><tr>${b.hdr.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(b.hdr[i]||'')}">${clean(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
-  app.innerHTML=h;
+  app.innerHTML=h;bindActs(t.name);
   if(gs.length){const tl=$('#tl'),tf=$('#tf');
     const draw=()=>{const f=norm(tf.value).split(/\s+/).filter(Boolean);
       const L=t.situations.filter(s=>(f.length?true:s.g===g)&&f.every(x=>s.text.includes(x)));
@@ -183,14 +208,14 @@ function sit(id,i){
   const rel=s.g==='rt'?[]:t.situations.filter(x=>x.g==='rt').map(x=>[[...stems(x.title)].filter(w=>my.has(w)).length,x]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1]);
   const tsrc=t.blocks.find(b=>b.t==='p'&&/^Источники:/.test(txt(b.html)));
   app.innerHTML=`<button class="back" data-go="t-${t.id}">← ${esc(t.name)}</button>
-  <p class="note" style="margin:0">${esc(G[s.g])} · ${esc(s.sec)}</p><h2>${esc(s.title)}</h2>
+  <p class="note" style="margin:0">${esc(G[s.g])} · ${esc(s.sec)}</p><h2>${esc(s.title)}</h2>${actsHTML(t.name+' · '+s.title)}
   ${s.cols.map(c=>`<section class="band ${band(c[0])}"><h4>${esc(c[0])}</h4>${clean(c[1])||'—'}</section>`).join('')}
   ${rel.length?`<h3>Режимы ЛТ и дозы по теме</h3><div class="list">${rel.map(x=>itemHTML(x,false)).join('')}</div>`:''}
   ${refs.length?`<h3>Источники</h3><ul class="src">${refs.map(n=>`<li><b>[${n}]</b> ${esc(D.sources[n-1])}</li>`).join('')}</ul>`:''}
   ${tsrc?`<p class="note">${clean(tsrc.html)}</p>`:''}
   <div class="nav"><button ${k>0?`data-go="s-${id}-${sib[k-1]?.i}"`:'disabled'}>← Предыдущая</button><button ${k<sib.length-1?`data-go="s-${id}-${sib[k+1]?.i}"`:'disabled'}>Следующая →</button></div>
   <p class="disc">Решение по пациенту принимает МДГ. Дозы препаратов — по действующим КП МЗ РК и инструкциям.</p>`;
-  window.scrollTo(0,0);
+  bindActs(t.name+' · '+s.title);window.scrollTo(0,0);
 }
 /* ---------- Калькуляторы доз (app/dosecalc.js, справочные значения — data/calc.yaml) ---------- */
 const DC=window.DoseCalc;
@@ -315,6 +340,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!
   if(location.hash.slice(1)===g)route();else location.hash=g});
 q.addEventListener('input',()=>{if(location.hash){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}home()});
 window.addEventListener('hashchange',route);
+$('#shareApp').onclick=()=>shareOut('Справочник тактики лечения',`Справочник тактики лечения онкологических заболеваний${VER()}. Открыть на телефоне и установить иконкой: «Поделиться» → «На экран Домой» (iPhone) или «⋮» → «Установить приложение» (Android).`,BASE);
 // офлайн: в одном файле данные уже встроены (window.HANDBOOK_DATA), в PWA их отдаёт sw.js из кэша
 let OFF='';
 if(window.HANDBOOK_DATA)OFF=' Офлайн-файл.';
