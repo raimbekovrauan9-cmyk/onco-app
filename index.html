@@ -89,6 +89,7 @@ details.more{margin:8px 0}details.more summary{cursor:pointer;color:var(--deep);
 .acts button{border:1px solid var(--line);background:var(--card);color:var(--deep);border-radius:20px;padding:8px 14px;min-height:40px;font-size:14.5px;font-weight:600}
 header.top .acts button{background:transparent;color:inherit;border-color:currentColor}
 .cbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--card)}
+.cbox input{width:100%;font:inherit;padding:10px;margin-top:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .cbox textarea{width:100%;min-height:96px;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 </style>
 </head>
@@ -129,20 +130,38 @@ let idx=[];const STOPW=new Set(['после','перед','стади','риск
 /* ---------- Поделиться и комментарии коллег (через меню «Поделиться» телефона) ---------- */
 const BASE=/github\.io$/.test(location.hostname)?location.origin+location.pathname:'https://raimbekovrauan9-cmyk.github.io/onco-app/';
 const VER=()=>D&&D.journal&&D.journal[1]?' v'+D.journal[1][1]:'';
+/* Комментарии уходят в Google-форму автора (ответы — в его Google-таблицу). Пусто — запасной путь через «Поделиться». */
+const CFORM={action:'https://docs.google.com/forms/d/e/1FAIpQLSeP4ZbttM8mzIsQsUI-Hy-DEU0NuPf7IsLQSJPeUy6YEH_dnA/formResponse',section:'entry.1206981684',comment:'entry.1790139201',name:'entry.1695640117'};
+const CF_OK=()=>CFORM.action&&CFORM.section&&CFORM.comment;
+const CQ='onco-cmt-queue';
+function cmtPost(m){const f=new URLSearchParams();f.append(CFORM.section,m.section);f.append(CFORM.comment,m.comment);if(CFORM.name)f.append(CFORM.name,m.name||'');
+  return fetch(CFORM.action,{method:'POST',mode:'no-cors',body:f})}
+function cmtQueue(){try{return JSON.parse(localStorage.getItem(CQ)||'[]')}catch(e){return[]}}
+async function cmtFlush(){if(!CF_OK()||!navigator.onLine)return;let q=cmtQueue(),left=[];
+  for(const m of q){try{await cmtPost(m)}catch(e){left.push(m)}}
+  localStorage.setItem(CQ,JSON.stringify(left))}
+window.addEventListener('online',cmtFlush);setTimeout(cmtFlush,3000);
 function shareOut(title,text,url){
   if(navigator.share)return navigator.share({title,text,url}).catch(()=>{});
   window.open('https://wa.me/?text='+encodeURIComponent(text+'\n'+url),'_blank','noopener');
 }
 const actsHTML=(where)=>`<div class="acts"><button type="button" data-share="${esc(where)}">Поделиться</button><button type="button" data-cmt="${esc(where)}">Комментарий / правка</button></div><div class="cbox" id="cbox" hidden>
-  <label for="ctext"><b>Ваш комментарий</b><br><span class="note">Что исправить или дополнить (без данных пациентов). Кнопка откроет меню «Поделиться»: выберите автора справочника в WhatsApp, Telegram или почте.</span></label>
+  <label for="ctext"><b>Ваш комментарий</b><br><span class="note">${CF_OK()?'Что исправить или дополнить. Комментарий уйдёт автору справочника. Не пишите данные пациентов (ФИО, ИИН, даты рождения).':'Что исправить или дополнить (без данных пациентов). Кнопка откроет меню «Поделиться»: выберите автора справочника в WhatsApp, Telegram или почте.'}</span></label>
   <textarea id="ctext" placeholder="Например: доза при pN1 — по ESTRO 2024 предлагаю…"></textarea>
+  ${CF_OK()?'<input id="cname" placeholder="Ваше имя и место работы (необязательно)" autocomplete="name">':''}
+  <p class="note" id="cmsg" hidden></p>
   <div class="acts"><button type="button" id="csend">Отправить</button><button type="button" id="ccancel">Отмена</button></div></div>`;
 function bindActs(title){
   const url=BASE+location.hash,b=$('#cbox');
   app.querySelector('[data-share]').onclick=()=>shareOut('Справочник тактики лечения',`Справочник тактики лечения${VER()}: ${title}`,url);
-  app.querySelector('[data-cmt]').onclick=()=>{b.hidden=false;$('#ctext').focus()};
+  app.querySelector('[data-cmt]').onclick=()=>{b.hidden=false;const n=$('#cname');if(n)n.value=localStorage.getItem('onco-cmt-name')||'';$('#cmsg').hidden=true;$('#ctext').focus()};
   $('#ccancel').onclick=()=>{b.hidden=true};
-  $('#csend').onclick=()=>{const c=$('#ctext').value.trim();if(!c){$('#ctext').focus();return}
+  $('#csend').onclick=async()=>{const c=$('#ctext').value.trim();if(!c){$('#ctext').focus();return}
+    if(CF_OK()){const n=$('#cname'),name=n?n.value.trim():'';localStorage.setItem('onco-cmt-name',name);
+      const m={section:`${title}${VER()} · ${url}`,comment:c,name},msg=$('#cmsg');let ok=true;
+      try{if(!navigator.onLine)throw 0;await cmtPost(m)}catch(e){ok=false;const q=cmtQueue();q.push(m);localStorage.setItem(CQ,JSON.stringify(q))}
+      $('#ctext').value='';msg.hidden=false;msg.textContent=ok?'Спасибо! Комментарий отправлен автору.':'Нет сети: комментарий сохранён и уйдёт автоматически, когда появится интернет.';
+      setTimeout(()=>{b.hidden=true},2500);return}
     shareOut('Комментарий к справочнику',`Комментарий к справочнику${VER()}\nРаздел: ${title}\n\n${c}`,url)};
 }
 function build(){
