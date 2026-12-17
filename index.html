@@ -85,6 +85,7 @@ mark{background:light-dark(#ffe6a8,#5a4a12);color:inherit;border-radius:2px}
 details.more{margin:8px 0}details.more summary{cursor:pointer;color:var(--deep);font-weight:600;min-height:32px}
 .formula{font-family:ui-monospace,Menlo,monospace;font-size:13.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:12.5px}.stack td:empty{display:none}}
+tr.hit{background:color-mix(in srgb,var(--sur) 18%,transparent);outline:2px solid var(--sur)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
 .acts button{border:1px solid var(--line);background:var(--card);color:var(--deep);border-radius:20px;padding:8px 14px;min-height:40px;font-size:14.5px;font-weight:600}
 header.top .acts button{background:transparent;color:inherit;border-color:currentColor}
@@ -168,6 +169,12 @@ function build(){
   D.topics.forEach(t=>t.situations.forEach((s,i)=>{s.i=i;s.t=t;
     s.text=norm([t.name,t.kw,s.title,s.sec,...s.cols.map(c=>txt(c[1]))].join(' '));s.tt=norm(s.title)}));
   idx=D.topics.flatMap(t=>t.situations);
+  rows=[];D.topics.forEach(t=>t.blocks.forEach((b,bi)=>{if(b.t!=='table')return;
+    const tol=/толерант|огранич/i.test(b.sec)||t.id==='oar',lead=/^режим/i.test(b.hdr[0]||'');
+    b.rows.forEach((r,ri)=>{const cells=r.map(txt);
+      rows.push({t,bi,ri,sec:b.sec,name:lead&&cells[1]?cells[1]+' · '+cells[0]:cells[0],
+        prev:cells.slice(lead?2:1).filter(c=>!/^(\[\d+\])+$/.test(c)).join(' · '),
+        text:norm([t.name,b.sec,tol?'толерантные дозы ограничения органы риска оар':'',...b.hdr,...cells].join(' '))})})}));
   const j=D.journal[1];$('#ver').textContent=`По схеме версии ${j[1]} от ${j[0]}. Тестовая версия: проверяйте по документу.`+OFF;
 }
 const SYN={'простат':'предстательн','легк':'лёгк','рмж':'молочн','нмрл':'нмрл','мрл':'мрл','огш':'голов','шейк':'шейк','гбм':'глиобласт','пкр':'почк'};
@@ -181,20 +188,27 @@ function search(s){
     if(ok)r.push([sc+(it.g==='stage'?1:0),it])}
   return r.sort((a,b)=>b[0]-a[0]).slice(0,40).map(x=>x[1]);
 }
+function searchRows(s){
+  const toks=norm(s).split(/\s+/).filter(x=>x.length>1);if(!toks.length)return[];
+  return rows.filter(r=>toks.every(tk=>{const alt=Object.entries(SYN).find(([k])=>tk.startsWith(k));return [tk,alt&&norm(alt[1])].filter(Boolean).some(x=>r.text.includes(x))}))
+    .map(r=>[(r.t.id==='oar'?2:0)+(norm(r.name).includes(toks[toks.length-1])?1:0),r]).sort((a,b)=>b[0]-a[0]).slice(0,30).map(x=>x[1]);
+}
+const rowHTML=r=>`<button class="item" data-go="b-${r.t.id}-${r.bi}-${r.ri}"><span class="tag">${esc(r.t.name)} · ${esc(r.sec)}</span><b>${esc(r.name)}</b><span class="p">${esc(r.prev.slice(0,160))}</span></button>`;
 const preview=s=>{const c=s.cols.find(c=>/лучев|доза/i.test(c[0]))||s.cols[s.cols.length-1];return c?txt(c[1]).slice(0,110):''};
 const itemHTML=(s,withTopic)=>`<button class="item" data-go="s-${s.t.id}-${s.i}">${withTopic?`<span class="tag">${esc(s.t.name)} · ${esc(G[s.g])}</span>`:''}<b>${esc(s.title)}</b><span class="p">${esc(preview(s))}</span></button>`;
 function home(){
   const v=q.value.trim();
-  if(v){const r=search(v);
+  if(v){const r=search(v),rr=searchRows(v),tolQ=/толер|огранич|оар|органы риска|dmax|dmean|\bv\d/i.test(v);
+    const rowsH=rr.length?`<h2>В таблицах: ${rr.length}${rr.length===30?'+':''}</h2><div class="list">${rr.map(rowHTML).join('')}</div>`:'';
     const calcHit=/калькул|расч|bed|eqd|α|альфа|перерыв|брахи|hdr|повторн|реирр|фракц/i.test(v);
-    app.innerHTML=(calcHit?`<div class="list"><button class="item" data-go="calc"><span class="tag">Инструменты</span><b>Калькуляторы доз</b><span class="p">BED и EQD2, ДЛТ + HDR, перерыв в лечении, повторное облучение</span></button></div>`:'')+`<h2>Найдено: ${r.length}${r.length===40?'+':''}</h2>`+(r.length?`<div class="list">${r.map(s=>itemHTML(s,true)).join('')}</div>`:`<p class="empty">Ничего не найдено. Попробуйте одно слово: «простата», «III», «EGFR», «SBRT».</p>`);return}
+    app.innerHTML=(calcHit?`<div class="list"><button class="item" data-go="calc"><span class="tag">Инструменты</span><b>Калькуляторы доз</b><span class="p">BED и EQD2, ДЛТ + HDR, перерыв в лечении, повторное облучение</span></button></div>`:'')+(tolQ?rowsH:'')+(r.length||!rr.length?`<h2>Найдено: ${r.length}${r.length===40?'+':''}</h2>`+(r.length?`<div class="list">${r.map(s=>itemHTML(s,true)).join('')}</div>`:`<p class="empty">Ничего не найдено. Попробуйте одно слово: «простата», «III», «EGFR», «SBRT», «плечевое сплетение».</p>`):'')+(tolQ?'':rowsH);return}
   const clin=D.topics.filter(t=>t.situations.length),ref=D.topics.filter(t=>!t.situations.length);
   app.innerHTML=`<h2>Выберите локализацию</h2><div class="grid">${clin.map(t=>`<button class="tile" data-go="t-${t.id}">${esc(t.name)}<small>${t.situations.length} ситуаций</small></button>`).join('')}</div>
   <h2>Инструменты</h2><div class="grid"><button class="tile" data-go="calc">Калькуляторы доз<small>BED, EQD2, ДЛТ + HDR, перерыв, повторное облучение</small></button></div>
   <h2>Справочные разделы</h2><div class="grid">${ref.map(t=>`<button class="tile" data-go="t-${t.id}">${esc(t.name)}<small>таблицы</small></button>`).join('')}</div>
   <p class="disc">Справочник для специалистов. Не заменяет утверждённые КП МЗ РК и решение мультидисциплинарной группы. Источник: документ «Справочник тактики лечения онкологических заболеваний»; данные NCCN — только из открытых материалов. Номера [n] ведут к нумерованному списку источников документа.</p>`;
 }
-let grp={};
+let grp={},rows=[];
 function topic(id){
   const t=D.topics.find(x=>x.id===id);if(!t)return home();
   const gs=[...new Set(t.situations.map(s=>s.g))];const g=gs.includes(grp[id])?grp[id]:gs[0];
@@ -207,8 +221,8 @@ function topic(id){
   <input id="tf" class="search" style="border-color:var(--line)" type="search" placeholder="Фильтр в разделе: T3, N+, HER2…" aria-label="Фильтр в разделе">
   <div class="list" id="tl"></div>`}
   if(diag.length)h+=`<h3>Диагностика и наблюдение</h3>${diag.map(b=>`<p class="note">${clean(b.html)}</p>`).join('')}`;
-  h+=`<h3>${gs.length?'Справка раздела':'Таблицы'}</h3>`+other.map(b=>b.t==='h'?`<h3>${esc(b.text)}</h3>`:b.t==='p'?`<p class="note">${clean(b.html)}</p>`:b.t==='list'?`<ul class="note">${b.items.map(i=>`<li>${clean(i)}</li>`).join('')}</ul>`:
-    `<table class="stack"><thead><tr>${b.hdr.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(b.hdr[i]||'')}">${clean(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
+  h+=`<h3>${gs.length?'Справка раздела':'Таблицы'}</h3>`+other.map(b=>{const bi=t.blocks.indexOf(b);return b.t==='h'?`<h3>${esc(b.text)}</h3>`:b.t==='p'?`<p class="note">${clean(b.html)}</p>`:b.t==='list'?`<ul class="note">${b.items.map(i=>`<li>${clean(i)}</li>`).join('')}</ul>`:
+    `<table class="stack"><thead><tr>${b.hdr.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r,ri)=>`<tr id="r-${bi}-${ri}">${r.map((c,i)=>`<td data-l="${esc(b.hdr[i]||'')}">${clean(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`}).join('');
   app.innerHTML=h;bindActs(t.name);
   if(gs.length){const tl=$('#tl'),tf=$('#tf');
     const draw=()=>{const f=norm(tf.value).split(/\s+/).filter(Boolean);
@@ -352,6 +366,8 @@ function route(){
   if(m=h.match(/^calc(?:-([a-z]+))?$/))calc(m[1]);
   else if(m=h.match(/^s-([a-z]+)-(\d+)$/))sit(m[1],+m[2]);
   else if(m=h.match(/^t-([a-z]+)$/))topic(m[1]);
+  else if(m=h.match(/^b-([a-z]+)-(\d+)-(\d+)$/)){topic(m[1]);const el=document.getElementById(`r-${m[2]}-${m[3]}`);
+    if(el){el.classList.add('hit');setTimeout(()=>el.scrollIntoView({block:'center'}),0)}}
   else home();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;
